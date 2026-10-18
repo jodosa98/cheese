@@ -7,6 +7,15 @@
 -->
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>チーズ — 일본 시구정촌 방문 지도</title>
+<meta name="description" content="일본 1,892개 시구정촌을 다녀온 정도에 따라 여섯 단계로 색칠해 나만의 방문 지도를 만드는 앱. 도도부현·시구정촌 점수, 업적, 여행 기록, Google 로그인 동기화.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="チーズ">
+<meta property="og:title" content="チーズ — 일본 시구정촌 방문 지도">
+<meta property="og:description" content="일본 1,892개 시구정촌을 다녀온 정도에 따라 여섯 단계로 색칠해 나만의 방문 지도를 만드는 앱. 도도부현·시구정촌 점수, 업적, 여행 기록, Google 로그인 동기화.">
+<meta property="og:image" content="https://jodosa98.github.io/cheese/icon-512.png">
+<meta property="og:url" content="https://jodosa98.github.io/cheese/">
+<meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#F6EFDD">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -99,12 +108,12 @@
     --shadow: 0 8px 24px rgba(0, 0, 0, .5);
     color-scheme: dark;
   }
-  /* 색각 이상 배려 팔레트 (설정 ▸ 색깔 기준 ▸ 구분 쉬운 색) — Okabe-Ito·Tol 계열 */
-  :root[data-palette="cvd"] { --l1: #88ccee; --l2: #0072b2; --l3: #f0e442; --l4: #d55e00; --l5: #882255; }
-  :root[data-palette="cvd"][data-theme="dark"] { --l5: #cc6677; }
-  @media (prefers-color-scheme: dark) {
-    :root[data-palette="cvd"]:not([data-theme="light"]) { --l5: #cc6677; }
-  }
+  /* 1.37: 단계 색(--l1~--l5)·물색(--sea)은 설정 ▸ 색상 팔레트에서 JS 가 :root 에 직접 넣는다 (applyPal).
+     --t0~--t5 = 그 색 위에 올리는 글자색(밝기로 자동). 바다 끄기·호수 끄기는 data-sea / data-lakes */
+  :root { --t0: #1c221d; --t1: #1c221d; --t2: #1c221d; --t3: #1c221d; --t4: #1c221d; --t5: #1c221d; }
+  :root[data-sea="off"] #map-wrap { background: var(--l0); }
+  :root[data-sea="off"] #labels .lab-w text { stroke: var(--l0); }
+  :root[data-lakes="off"] #lakes { display: none; }
 
   html, body { height: 100%; }
   body {
@@ -188,7 +197,7 @@
     border: 1px solid var(--line); background: var(--panel-2); border-radius: 6px;
     padding: 5px 1px 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1.15;
   }
-  .brush .sw { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #1c221d; }
+  .brush .sw { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); display: grid; place-items: center; font-size: 10px; font-weight: 700; color: var(--t0); }
   .brush .kr { font-size: 10.5px; font-weight: 500; white-space: nowrap; }
   .brush[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--panel); }
   .brush.pick .sw { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -272,7 +281,7 @@
   .mini { display: flex; gap: 2px; }
   .mini button {
     width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); padding: 0;
-    font-size: 9.5px; font-weight: 700; color: #1c221d; opacity: .45;
+    font-size: 9.5px; font-weight: 700; color: var(--t0); opacity: .45;
   }
   .mini button:hover { opacity: 1; }
   .mini button[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--ink); }
@@ -549,6 +558,43 @@
   .set-legend b { font-size: 13px; }
   .set-legend .jp { color: var(--muted); font-size: 11px; margin-left: 4px; }
   .set-note { font-size: 11px; color: var(--muted); margin: 8px 0 0; }
+  /* 1.37 검색 결과 현 머리줄 */
+  li.sr-h { display: flex; align-items: baseline; gap: 6px; padding: 8px 12px 3px; font-size: 12px; font-weight: 700; color: var(--accent); border-top: 1px solid var(--line); list-style: none; }
+  li.sr-h:first-child { border-top: 0; }
+  li.sr-h .ja { font-weight: 400; color: var(--muted); font-size: 11px; }
+  /* 1.37 색상 팔레트·물 표시 */
+  .set-sec h3 .h3-sub { letter-spacing: 0; font-weight: 400; margin-left: 6px; }
+  .set-row small.muted { color: var(--muted); font-size: 11px; margin-left: 4px; }
+  .pal-prev { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; font-size: 12px; color: var(--ink-2); }
+  .pp-strip { flex: 1; display: flex; height: 16px; border-radius: 4px; overflow: hidden; border: 1px solid var(--line-strong); min-width: 120px; }
+  .pp-strip i { flex: 1; } .pp-strip i:last-child { flex: .6; }
+  .pp-k { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+  .pp-k i { display: inline-block; width: 18px; height: 11px; border-radius: 2px; box-sizing: border-box; }
+  .pp-wish { border: 1.6px dashed var(--wish); } .pp-fav { border: 1.6px solid var(--fav); } .pp-water { background: var(--sea); border: 1px solid var(--line); }
+  .pal-chips, .water-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pal-chip { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 6px 8px 5px; font-size: 12px; color: var(--ink); display: flex; flex-direction: column; gap: 4px; min-width: 78px; text-align: left; }
+  .pal-chip .band { display: flex; height: 9px; border-radius: 3px; overflow: hidden; }
+  .pal-chip .band i { flex: 1; }
+  .pal-chip[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: var(--panel); font-weight: 700; }
+  .pal-custom-h { margin: 10px 0 2px; padding-top: 8px; border-top: 1px dashed var(--line); }
+  .pal-toggle { width: 100%; border: 0; background: none; padding: 4px 0; display: flex; align-items: baseline; gap: 6px; font-size: 13px; color: var(--ink); text-align: left; }
+  .pal-toggle #pal-state { color: var(--danger); font-size: 12px; }
+  .pal-caret { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .pal-row { display: grid; grid-template-columns: 34px 4.6em 1fr; gap: 4px 10px; align-items: center; margin: 6px 0; font-size: 13px; }
+  .pal-sq { width: 30px; height: 30px; border-radius: 7px; border: 1px solid var(--line-strong); position: relative; overflow: hidden; display: block; cursor: pointer; box-sizing: border-box; }
+  .pal-sq input { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); border: 0; padding: 0; opacity: 0; cursor: pointer; }
+  .pal-name { white-space: nowrap; } .pal-name small { color: var(--muted); font-weight: 400; margin-right: 2px; font-size: 12px; }
+  .pal-hex { font: 13px ui-monospace, Consolas, monospace; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); color: var(--ink); width: 100%; box-sizing: border-box; text-transform: uppercase; }
+  .pal-hex.bad { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+  .pal-warn { grid-column: 1 / -1; margin: 0 0 2px; font-size: 11.5px; color: var(--danger); }
+  .pal-row.locked { opacity: .55; } .pal-row.locked .pal-sq { cursor: default; }
+  .pal-lock { font-size: 11.5px; color: var(--muted); }
+  .pal-reset { width: 100%; margin-top: 10px; }
+  .water-chips { margin: 2px 0 0 44px; }
+  .w-chip { border: 1px solid var(--line); background: var(--panel-2); border-radius: 999px; padding: 4px 10px 4px 6px; font-size: 12px; color: var(--ink); display: inline-flex; align-items: center; gap: 5px; }
+  .w-chip i { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line-strong); }
+  .w-chip[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 700; }
+  #water-warn { margin: 6px 0 0 44px; }
   .set-inline { display: inline-flex; gap: 6px; align-items: center; }
   #set-nick { width: 150px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); color: var(--ink); font-size: 13px; }
   #labels.lang-jp .kr { display: none; }
@@ -559,7 +605,7 @@
   #acct input[type=text] { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; font-size: 14px; }
 </style>
 
-<script>try { const t = localStorage.getItem('cheese-theme'); if (t && t !== 'auto') document.documentElement.setAttribute('data-theme', t); if (localStorage.getItem('cheese-palette') === 'cvd') document.documentElement.setAttribute('data-palette', 'cvd'); } catch (e) { /* ignore */ }</script>
+<script>try { const t = localStorage.getItem('cheese-theme'); if (t && t !== 'auto') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* ignore */ }</script>
 <div id="splash" role="status" aria-label="불러오는 중">
   <i class="sh sh1"></i><i class="sh sh2"></i><i class="sh sh3"></i><i class="sh sh4"></i>
   <div class="sp-mid">
@@ -672,13 +718,29 @@
             <section class="set-sec">
           <h3>지도 지명</h3>
           <div class="set-row"><span>지명 표시</span><div class="seg" id="set-labels"><button data-v="1">켬</button><button data-v="0">끔</button></div></div>
-          <div class="set-row"><span>바다·호수 이름</span><div class="seg" id="set-water"><button data-v="1">켬</button><button data-v="0">끔</button></div></div>
           <div class="set-row"><span>표기</span><div class="seg" id="set-lang"><button data-v="both">일본어 + 한국어</button><button data-v="jp">일본어만</button><button data-v="kr">한국어만</button></div></div>
         </section>
             <section class="set-sec">
-          <h3>색깔 기준</h3>
-          <div class="set-row"><span>색상 팔레트</span><div class="seg" id="set-palette"><button data-v="default">기본</button><button data-v="cvd">구분 쉬운 색</button></div></div>
+          <h3>색상 팔레트 <span class="h3-sub">단계마다 색을 직접 고를 수 있어요</span></h3>
+          <div class="pal-prev" id="pal-prev" aria-hidden="true"><span class="pp-strip"><i style="background:var(--l5)"></i><i style="background:var(--l4)"></i><i style="background:var(--l3)"></i><i style="background:var(--l2)"></i><i style="background:var(--l1)"></i><i style="background:var(--l0)"></i></span><span class="pp-k"><i class="pp-wish"></i>☆</span><span class="pp-k"><i class="pp-fav"></i>♥</span><span class="pp-k"><i class="pp-water"></i>물</span></div>
+          <div class="pal-chips" id="pal-chips"></div>
+          <div class="pal-custom-h"><button class="pal-toggle" id="pal-toggle" aria-expanded="false"><b>직접 고르기</b><span id="pal-state"></span><span class="pal-caret">▼ 펼치기</span></button></div>
+          <div id="pal-custom" hidden>
+            <div id="pal-rows"></div>
+            <div class="pal-row locked"><span class="pal-sq" style="background:var(--l0)"></span><b class="pal-name"><small>0</small> 미답</b><span class="pal-lock">🔒 미답은 항상 흰색입니다</span></div>
+          </div>
+          <button class="btn pal-reset" id="pal-reset">↺ 기본값으로 되돌리기</button>
           <ul class="set-legend" id="set-legend"></ul>
+        </section>
+            <section class="set-sec">
+          <h3>물 표시 <span class="h3-sub">바다·호수를 어떻게 그릴지</span></h3>
+          <div class="set-row"><span>바다 표시</span><div class="seg" id="set-sea"><button data-v="1">켬</button><button data-v="0">끔</button></div></div>
+          <div class="set-row"><span>큰 호수 표시 <small class="muted">비와호·시코쓰호·가스미가우라 등</small></span><div class="seg" id="set-lakes"><button data-v="1">켬</button><button data-v="0">끔</button></div></div>
+          <div class="set-row"><span>물 라벨 표시 <small class="muted">太平洋·富山湾 같은 이름</small></span><div class="seg" id="set-water"><button data-v="1">켬</button><button data-v="0">끔</button></div></div>
+          <div class="pal-row water"><label class="pal-sq"><input type="color" id="water-color" aria-label="물색 고르기"></label><b class="pal-name">물색</b><input class="pal-hex" id="water-hex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="물색 코드"></div>
+          <div class="water-chips" id="water-chips"></div>
+          <p class="pal-warn" id="water-warn" hidden></p>
+          <button class="btn pal-reset" id="water-reset">↺ 물 표시 기본값으로</button>
         </section>
             <section class="set-sec">
           <h3>사용법</h3>
@@ -883,6 +945,9 @@
     const pm = prefMeta[pref] || {};
     u.hay = loose(norm([u.label, u.kana, u.roma, u.han, u.groupRoma, u.groupHan, u.hj, u.ghj, p.p, pm.kr, pm.en, pm.k, pm.r, pm.hj].join('|')));
     u.rdShort = u.han + (u.roma ? ' · ' + u.roma : '');
+    // 1.37 검색 결과용 읽기: 구는 「~구」(쿠 ×), 정령지정도시의 구는 시 이름까지 — 「요코하마시 가나자와구 · yokohamashi kanazawaku」
+    const hanKu = p.n.endsWith('区') ? u.han.replace(/쿠$/, '구') : u.han;
+    u.rdSearch = isWard && u.groupHan ? `${u.groupHan} ${hanKu}` + (u.roma ? ` · ${u.groupRoma} ${u.roma}` : '') : hanKu + (u.roma ? ' · ' + u.roma : '');
     return u;
   });
   const unitByCode = new Map(units.map(u => [u.code, u]));
@@ -1171,9 +1236,9 @@
         #labels .lab-p text, #labels .lab-r text { fill: ${v('--ink-2')}; font-weight: 700; }
         #labels .kr { font-size: .72em; font-weight: 500; fill: ${v('--ink-2')}; }
         #labels .lab-r .kr { font-size: .65em; }
-        #labels .lab-w text { fill: #4a6f86; font-weight: 500; font-style: italic; stroke: ${v('--sea')}; letter-spacing: .06em; } #labels .lab-w.w-sea text { font-weight: 600; letter-spacing: .2em; } #labels .lab-w.w-lake text { fill: #3d6d8f; font-style: normal; } #labels .lab-w .kr { font-size: .7em; }
+        #labels .lab-w text { fill: #4a6f86; font-weight: 500; font-style: italic; stroke: ${document.documentElement.getAttribute('data-sea') === 'off' ? v('--l0') : v('--sea')}; letter-spacing: .06em; } #labels .lab-w.w-sea text { font-weight: 600; letter-spacing: .2em; } #labels .lab-w.w-lake text { fill: #3d6d8f; font-style: normal; } #labels .lab-w .kr { font-size: .7em; }
         #labels .off { display: none; } #labels.lang-jp .kr { display: none; } #labels.lang-kr .jp { display: none; } #labels.lang-kr .kr { font-size: 1em; }
-        #lakes path { fill: ${v('--sea')}; stroke: ${v('--land-border')}; stroke-width: ${prefMode ? 0 : 0.35}; vector-effect: non-scaling-stroke; }
+        #lakes path { fill: ${v('--sea')}; stroke: ${v('--land-border')}; stroke-width: ${prefMode ? 0 : 0.35}; vector-effect: non-scaling-stroke; }${document.documentElement.getAttribute('data-lakes') === 'off' ? ' #lakes { display: none; }' : ''}
         #wish-lines path { fill: none; stroke: ${v('--wish')}; stroke-width: 1.8; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; } #wish-lines path.wp { stroke-width: 2.4; stroke-dasharray: 8 4; }
         #wish-marks { font-family: sans-serif; } #wish-marks text { fill: ${v('--wish')}; stroke: ${v('--panel')}; stroke-width: .3em; paint-order: stroke; text-anchor: middle; dominant-baseline: central; font-weight: 700; }
         #wish-marks .off { display: none; } .wish-hide #wish-lines, .wish-hide #wish-marks { display: none; }
@@ -1182,7 +1247,7 @@
         #fav-marks .off { display: none; } .wish-hide #fav-lines, .wish-hide #fav-marks { display: none; } #labels .lab-u.fav .jp, #labels .lab-p.fav .jp { fill: ${v('--fav')}; }`;
       clone.insertBefore(style, clone.firstChild);
       const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      bg.setAttribute('width', 1000); bg.setAttribute('height', 1000); bg.setAttribute('fill', v('--sea'));
+      bg.setAttribute('width', 1000); bg.setAttribute('height', 1000); bg.setAttribute('fill', document.documentElement.getAttribute('data-sea') === 'off' ? v('--l0') : v('--sea'));
       clone.insertBefore(bg, style.nextSibling);
       const svgText = new XMLSerializer().serializeToString(clone);
       const img = new Image();
@@ -1256,13 +1321,168 @@
   };
   applyLabelLang();
   let theme = 'auto'; try { theme = localStorage.getItem('cheese-theme') || 'auto'; } catch (e) { /* ignore */ }
-  const applyTheme = () => { if (theme === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', theme); setSeg('set-theme', theme); };
+  const applyTheme = () => { if (theme === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', theme); setSeg('set-theme', theme); if (typeof applyPal === 'function' && window.__getPal) applyPal(); };
   applyTheme();
   document.querySelectorAll('#set-theme button').forEach(b => b.addEventListener('click', () => { theme = b.dataset.v; try { localStorage.setItem('cheese-theme', theme); } catch (e) { /* ignore */ } applyTheme(); }));
-  let palette = 'default'; try { palette = localStorage.getItem('cheese-palette') === 'cvd' ? 'cvd' : 'default'; } catch (e) { /* ignore */ }
-  const applyPalette = () => { if (palette === 'cvd') document.documentElement.setAttribute('data-palette', 'cvd'); else document.documentElement.removeAttribute('data-palette'); setSeg('set-palette', palette); };
-  applyPalette();
-  document.querySelectorAll('#set-palette button').forEach(b => b.addEventListener('click', () => { palette = b.dataset.v; try { localStorage.setItem('cheese-palette', palette); } catch (e) { /* ignore */ } applyPalette(); }));
+  // ---------- 1.37 색상 팔레트 · 물 표시 ----------
+  // 색 설정은 pal 한 곳에만 둔다: { preset, custom: {1..5: '#rrggbb'}, water: '#rrggbb'|null, sea: 1|0, lakes: 1|0 }
+  // applyPal() 이 :root 의 CSS 변수(--l1~--l5, --t0~--t5, --sea)와 data-sea/data-lakes 를 바꾼다 → 지도·브러시·카드·목록·통계·범례·이미지 내보내기가 전부 그 변수를 읽는다.
+  // 저장: localStorage 'cheese-palette'(JSON, 예전 값 'cvd'/'default' 는 그대로 이전), 로그인 시 클라우드 문서 palette, 내보내기 파일 palette (version 11).
+  const PRESETS = [
+    { id: 'classic', name: '기본', c: ['#5ea9e6', '#6dbb4f', '#f2c94c', '#f28c28', '#e5322d'] },
+    { id: 'blue', name: '파랑 계열', c: ['#9ecae1', '#6baed6', '#4292c6', '#2171b5', '#08306b'] },
+    { id: 'green', name: '초록 계열', c: ['#b5e3a8', '#7fc97f', '#41ab5d', '#238b45', '#00441b'] },
+    { id: 'purple', name: '보라 계열', c: ['#d4c4e8', '#b199d6', '#8c6bb1', '#6a3d9a', '#3f007d'] },
+    { id: 'autumn', name: '가을', c: ['#fed976', '#fdae61', '#f07c2a', '#c45a12', '#6e2a0c'] },
+    { id: 'mono', name: '흑백', c: ['#bdbdbd', '#969696', '#737373', '#4d4d4d', '#1f1f1f'] },
+    { id: 'cvd', name: '구분 쉬운 색', c: ['#88ccee', '#0072b2', '#f0e442', '#d55e00', '#882255'], dark5: '#cc6677' },   // 1.25~1.36 「구분 쉬운 색」
+  ];
+  const presetById = Object.fromEntries(PRESETS.map(p => [p.id, p]));
+  const WATER_CHIPS = [{ v: null, name: '기본' }, { v: '#8fb8d8', name: '진한 파랑' }, { v: '#f3efe4', name: '종이색' }, { v: '#ffffff', name: '흰색' }];
+  const HEX_RE = /^#[0-9a-f]{6}$/i;
+  const palDefault = () => ({ preset: 'classic', custom: {}, water: null, sea: 1, lakes: 1 });
+  function normPal(o) {
+    const d = palDefault();
+    if (o === 'cvd') return { ...d, preset: 'cvd' };
+    if (!o || typeof o !== 'object') return d;
+    const preset = o.preset === 'custom' || presetById[o.preset] ? o.preset : 'classic';
+    const custom = {}; if (o.custom && typeof o.custom === 'object') [1, 2, 3, 4, 5].forEach(v => { if (HEX_RE.test(o.custom[v] || '')) custom[v] = o.custom[v].toLowerCase(); });
+    const keep = preset === 'custom' && Object.keys(custom).length === 5;
+    return { preset: preset === 'custom' && !keep ? 'classic' : preset, custom: keep ? custom : {}, ...(keep && presetById[o.from] ? { from: o.from } : {}), water: HEX_RE.test(o.water || '') ? o.water.toLowerCase() : null, sea: o.sea === 0 ? 0 : 1, lakes: o.lakes === 0 ? 0 : 1 };
+  }
+  let pal = palDefault();
+  try { const raw = localStorage.getItem('cheese-palette'); if (raw) pal = normPal(raw === 'cvd' || raw === 'default' ? raw : JSON.parse(raw)); } catch (e) { /* ignore */ }
+  const isDarkNow = () => { const t = document.documentElement.getAttribute('data-theme'); return t ? t === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); };
+  // 지금 적용된 다섯 단계 색 (index 0 = 1단계)
+  const palColors = () => {
+    if (pal.preset === 'custom') return [1, 2, 3, 4, 5].map(v => pal.custom[v]);
+    const p = presetById[pal.preset] || PRESETS[0]; const c = p.c.slice();
+    if (p.dark5 && isDarkNow()) c[4] = p.dark5;
+    return c;
+  };
+  // 색 계산 도우미: 밝기(상대 휘도)와 색 거리(CIE76 ΔE)
+  const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+  const lin = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  const lumOf = h => { const [r, g, b] = rgbOf(h).map(lin); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const labOf = h => {
+    const [r, g, b] = rgbOf(h).map(lin);
+    const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+    const x = f((r * .4124 + g * .3576 + b * .1805) / .95047), y = f(r * .2126 + g * .7152 + b * .0722), z = f((r * .0193 + g * .1192 + b * .9505) / 1.08883);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  };
+  const dE = (a, b) => { const A = labOf(a), B = labOf(b); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
+  const inkOn = h => lumOf(h) > 0.32 ? '#1c221d' : '#ffffff';   // 색 위 글자: 밝으면 검정, 어두우면 흰색
+  const cssHex = name => {   // CSS 변수 값을 #rrggbb 로 (팔레트가 아닌 테마 색: 물·☆·♥)
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    if (HEX_RE.test(v)) return v.toLowerCase();
+    if (/^#[0-9a-f]{3}$/i.test(v)) return '#' + [...v.slice(1)].map(ch => ch + ch).join('').toLowerCase();
+    const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(v); return m ? '#' + m.slice(1, 4).map(n => (+n).toString(16).padStart(2, '0')).join('') : '#ffffff';
+  };
+  const waterNow = () => pal.water || (root => { root.style.removeProperty('--sea'); const v = cssHex('--sea'); return v; })(document.documentElement);
+  function applyPal() {
+    const root = document.documentElement, c = palColors();
+    const def = pal.preset === 'classic';
+    [1, 2, 3, 4, 5].forEach(v => { if (def) root.style.removeProperty('--l' + v); else root.style.setProperty('--l' + v, c[v - 1]); root.style.setProperty('--t' + v, inkOn(c[v - 1])); });
+    root.style.setProperty('--t0', '#1c221d');
+    if (pal.water) root.style.setProperty('--sea', pal.water); else root.style.removeProperty('--sea');
+    if (pal.sea) root.removeAttribute('data-sea'); else root.setAttribute('data-sea', 'off');
+    if (pal.lakes) root.removeAttribute('data-lakes'); else root.setAttribute('data-lakes', 'off');
+    renderPalUI();
+  }
+  // 저장: 이 기기 + (로그인 시) 클라우드. 기록 변경 횟수(백업 권유)에는 세지 않는다.
+  let palSaveTimer = null;
+  function savePal(cloud) {
+    try { localStorage.setItem('cheese-palette', JSON.stringify(pal)); } catch (e) { /* ignore */ }
+    if (!cloud) return;
+    clearTimeout(palSaveTimer);
+    palSaveTimer = setTimeout(() => { updatedAt = Date.now(); saveLocal(); if (dbDoc) { dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 900); } }, 600);
+  }
+  window.__setPal = (o, opts) => { pal = normPal(o); applyPal(); savePal(!(opts && opts.noCloud)); };
+  window.__getPal = () => JSON.parse(JSON.stringify(pal));
+  // 경고: 고른 색이 물·☆·♥·흰색(미답)·다른 단계와 너무 비슷할 때 (막지는 않음)
+  const NEAR = 12, SAME = 10;
+  function levelWarn(v, c) {
+    const out = [];
+    if (dE(c, '#ffffff') < NEAR) out.push('흰색에 가까워서 미답(0)과 구분이 어려워요');
+    if (pal.sea || pal.lakes) { if (dE(c, waterNow()) < NEAR) out.push('바다·호수 색과 비슷해서 구분이 어려울 수 있어요'); }
+    if (dE(c, cssHex('--wish')) < NEAR) out.push('☆ 점선 색(분홍)과 비슷해요');
+    if (dE(c, cssHex('--fav')) < NEAR) out.push('♥ 실선 색(벽돌색)과 비슷해요');
+    const all = palColors(); [5, 4, 3, 2, 1].forEach(o => { if (o !== v && all[o - 1] && dE(c, all[o - 1]) < SAME) out.push(`${o} ${byLevel[o].kr} 색과 거의 같아요`); });
+    return out;
+  }
+  let palOpen = false;
+  function renderPalUI() {
+    const chips = document.getElementById('pal-chips'); if (!chips) return;
+    chips.innerHTML = PRESETS.map(p => `<button class="pal-chip" data-p="${p.id}" aria-pressed="${pal.preset === p.id}"><span class="band">${[...p.c].reverse().map(x => `<i style="background:${x}"></i>`).join('')}</span>${p.name}</button>`).join('');
+    const st = document.getElementById('pal-state');
+    st.textContent = pal.preset === 'custom' ? '· 사용자 지정' + (pal.from && presetById[pal.from] ? ` (${presetById[pal.from].name}에서 바꿈)` : '') : '';
+    document.getElementById('pal-custom').hidden = !palOpen;
+    document.getElementById('pal-toggle').setAttribute('aria-expanded', palOpen);
+    document.querySelector('#pal-toggle .pal-caret').textContent = palOpen ? '▲ 접기' : '▼ 펼치기';
+    const c = palColors();
+    const rows = document.getElementById('pal-rows');
+    // 입력 중인 칸은 다시 그리지 않는다 (커서가 튀지 않게)
+    const active = document.activeElement && rows.contains(document.activeElement) ? document.activeElement : null;
+    if (!active) rows.innerHTML = [5, 4, 3, 2, 1].map(v => `<div class="pal-row" data-v="${v}"><label class="pal-sq" style="background:${c[v - 1]}"><input type="color" value="${c[v - 1]}" aria-label="${v} ${byLevel[v].kr} 색 고르기"></label><b class="pal-name"><small>${v}</small> ${byLevel[v].kr}</b><input class="pal-hex" maxlength="7" spellcheck="false" autocomplete="off" value="${c[v - 1].toUpperCase()}" aria-label="${v} ${byLevel[v].kr} 색 코드"><p class="pal-warn" hidden></p></div>`).join('');
+    rows.querySelectorAll('.pal-row').forEach(r => {
+      const v = +r.dataset.v, w = levelWarn(v, c[v - 1]), el = r.querySelector('.pal-warn');
+      el.hidden = !w.length; el.textContent = w.length ? '⚠ ' + w.join(' · ') : '';
+      if (active && r.contains(active)) { r.querySelector('.pal-sq').style.background = c[v - 1]; if (active.type !== 'color') r.querySelector('input[type=color]').value = c[v - 1]; }
+    });
+    // 물 표시
+    setSeg('set-sea', pal.sea); setSeg('set-lakes', pal.lakes);
+    const wc = waterNow(), wHex = document.getElementById('water-hex');
+    document.querySelector('.pal-row.water .pal-sq').style.background = wc;
+    document.getElementById('water-color').value = wc;
+    if (document.activeElement !== wHex) { wHex.value = wc.toUpperCase(); wHex.classList.remove('bad'); }
+    document.getElementById('water-chips').innerHTML = WATER_CHIPS.map((x, i) => `<button class="w-chip" data-i="${i}" aria-pressed="${(pal.water || null) === x.v}"><i style="background:${x.v || 'var(--sea)'}"></i>${x.name}</button>`).join('');
+    const ww = document.getElementById('water-warn');
+    const NEAR_W = 9, near = (pal.sea || pal.lakes) && (dE(wc, '#ffffff') < NEAR_W || dE(wc, cssHex('--l0')) < NEAR_W || dE(wc, cssHex('--panel')) < NEAR_W);
+    ww.hidden = !near; ww.textContent = near ? '⚠ 흰색·종이색으로 하면 미답 지역과 구분이 어려워요 (바다 표시를 끈 것과 비슷하게 보입니다)' : '';
+  }
+  function setLevelColor(v, hex) {
+    if (pal.preset !== 'custom') { const c = palColors(); pal = { ...pal, from: pal.preset, preset: 'custom', custom: { 1: c[0], 2: c[1], 3: c[2], 4: c[3], 5: c[4] } }; }
+    pal.custom = { ...pal.custom, [v]: hex.toLowerCase() };
+    applyPal(); savePal(true);
+  }
+  (function () {
+    const sec = document.getElementById('pal-chips').closest('.set-sec');
+    sec.addEventListener('click', e => {
+      const chip = e.target.closest('.pal-chip');
+      if (chip) { pal = { ...pal, preset: chip.dataset.p, custom: {} }; delete pal.from; applyPal(); savePal(true); return; }
+      if (e.target.closest('#pal-toggle')) { palOpen = !palOpen; renderPalUI(); return; }
+      if (e.target.closest('#pal-reset')) {
+        const was = JSON.stringify([pal.preset, pal.custom]);
+        pal = { ...pal, preset: 'classic', custom: {} }; delete pal.from; applyPal(); savePal(true);
+        if (was !== JSON.stringify(['classic', {}])) { log.push({ t: Date.now(), c: '', f: 0, v: 0, sys: 'palette' }); if (log.length > 500) log = log.slice(-500); saveLocal(); }
+        setStatus('색 설정을 기본값으로 되돌렸어요');
+      }
+    });
+    const rows = document.getElementById('pal-rows');
+    rows.addEventListener('input', e => {
+      const r = e.target.closest('.pal-row'); if (!r) return; const v = +r.dataset.v;
+      if (e.target.type === 'color') { const hx = r.querySelector('.pal-hex'); hx.value = e.target.value.toUpperCase(); hx.classList.remove('bad'); setLevelColor(v, e.target.value); return; }
+      let t = e.target.value.trim(); if (/^[0-9a-f]{6}$/i.test(t)) t = '#' + t;
+      const ok = HEX_RE.test(t); e.target.classList.toggle('bad', !ok);
+      if (ok) setLevelColor(v, t);
+    });
+    rows.addEventListener('focusout', () => setTimeout(() => { if (!rows.contains(document.activeElement)) renderPalUI(); }, 0));
+    const setWater = hex => { pal = { ...pal, water: hex ? hex.toLowerCase() : null }; applyPal(); savePal(true); };
+    document.getElementById('water-color').addEventListener('input', e => setWater(e.target.value));
+    document.getElementById('water-hex').addEventListener('input', e => { let t = e.target.value.trim(); if (/^[0-9a-f]{6}$/i.test(t)) t = '#' + t; const ok = HEX_RE.test(t); e.target.classList.toggle('bad', !ok); if (ok) setWater(t); });
+    document.getElementById('water-hex').addEventListener('blur', () => renderPalUI());
+    document.getElementById('water-chips').addEventListener('click', e => { const b = e.target.closest('.w-chip'); if (b) setWater(WATER_CHIPS[+b.dataset.i].v); });
+    document.querySelectorAll('#set-sea button').forEach(b => b.addEventListener('click', () => { pal = { ...pal, sea: +b.dataset.v }; applyPal(); savePal(true); }));
+    document.querySelectorAll('#set-lakes button').forEach(b => b.addEventListener('click', () => { pal = { ...pal, lakes: +b.dataset.v }; applyPal(); savePal(true); }));
+    document.getElementById('water-reset').addEventListener('click', () => {
+      pal = { ...pal, water: null, sea: 1, lakes: 1 }; applyPal(); savePal(true);
+      waterOn = true; try { localStorage.setItem('cheese-water', '1'); } catch (e) { /* ignore */ } setSeg('set-water', 1); scheduleLabels();
+      setStatus('물 표시를 기본값으로 되돌렸어요');
+    });
+    // 배경(밝게/어둡게)이 바뀌면 물 기본색·경고를 다시 계산
+    if (window.matchMedia) { try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyPal); } catch (e) { /* ignore */ } }
+  })();
+  applyPal();
   document.querySelectorAll('#set-wish button').forEach(b => b.addEventListener('click', () => { wishShow = b.dataset.v === '1'; try { localStorage.setItem('cheese-wish-show', wishShow ? '1' : '0'); } catch (e) { /* ignore */ } setSeg('set-wish', wishShow ? 1 : 0); paintWish(); }));
   document.querySelectorAll('#set-lang button').forEach(b => b.addEventListener('click', () => { labelLang = b.dataset.v; try { localStorage.setItem('cheese-label-lang', labelLang); } catch (e) { /* ignore */ } applyLabelLang(); }));
   document.querySelectorAll('#set-labels button').forEach(b => b.addEventListener('click', () => { if ((b.dataset.v === '1') !== labelsOn) btnLab.click(); setSeg('set-labels', labelsOn ? 1 : 0); }));
@@ -1277,7 +1497,7 @@
   const saveNick = () => { const v = normNick(nickIn.value); if (v === nick) return; nick = v; updatedAt = Date.now(); applyTitle(); persist(); setStatus(nick ? `표시 이름을 「${nick}」으로 바꿨어요` : '표시 이름을 지웠어요'); };
   document.getElementById('set-nick-save').addEventListener('click', saveNick);
   nickIn.addEventListener('keydown', e => { if (e.key === 'Enter') saveNick(); });
-  const syncSettings = () => { setSeg('set-water', waterOn ? 1 : 0); setSeg('set-labels', labelsOn ? 1 : 0); setSeg('set-theme', theme); setSeg('set-wish', wishShow ? 1 : 0); setSeg('set-palette', palette); setSeg('set-lang', labelLang); if (document.activeElement !== nickIn) nickIn.value = nick; };
+  const syncSettings = () => { setSeg('set-water', waterOn ? 1 : 0); setSeg('set-labels', labelsOn ? 1 : 0); setSeg('set-theme', theme); setSeg('set-wish', wishShow ? 1 : 0); setSeg('set-lang', labelLang); if (document.activeElement !== nickIn) nickIn.value = nick; };
   window.__syncSettings = syncSettings;
   document.getElementById('set-guide').addEventListener('click', () => { if (window.__openGuide) window.__openGuide(); });
   // 맨 위 줄을 누르면 표시 이름을 바로 바꾸기 (설정의 표시 이름과 같은 동작)
@@ -1568,7 +1788,7 @@
         <i class="sw">?</i><span class="kr">선택</span></button>
 ` + LEVELS.map(l => `
       <button class="brush" data-b="${l.v}" aria-pressed="${brush === l.v}" title="${l.v} ${l.kr} — ${l.desc}">
-        <i class="sw" style="background:${color(l.v)}">${l.v}</i><span class="kr">${l.kr}</span></button>`).join('');
+        <i class="sw" style="background:${color(l.v)};color:var(--t${l.v})">${l.v}</i><span class="kr">${l.kr}</span></button>`).join('');
     brushRow.querySelectorAll('.brush').forEach(b => b.addEventListener('click', () => {
       brush = (b.dataset.b === 'pick' || b.dataset.b === 'cycle') ? b.dataset.b : +b.dataset.b;
       brushRow.querySelectorAll('.brush').forEach(x => x.setAttribute('aria-pressed', x === b));
@@ -1735,7 +1955,7 @@
       <i class="dot" style="background:${color(v)}"></i>
       <button class="nm" data-code="${u.code}" title="지도에서 보기"><span class="ja">${u.name}</span><span class="rd">${u.rdShort}</span>${lastVisit(u.code) ? `<span class="rd dt">📅 ${fmtV(lastVisit(u.code))}${visitsOf(u.code).length > 1 ? ` +${visitsOf(u.code).length - 1}` : ''}</span>` : ''}${notes[u.code] ? `<span class="rd" title="${notes[u.code].replace(/"/g, '&quot;')}">📝</span>` : ''}</button>
       ${wishTgHTML(u.code)}${favTgHTML(u.code)}
-      <span class="mini">${[5, 4, 3, 2, 1, 0].map(l => `<button data-v="${l}" aria-pressed="${l === v}" style="background:${color(l)}" title="${byLevel[l].kr}">${l}</button>`).join('')}</span>
+      <span class="mini">${[5, 4, 3, 2, 1, 0].map(l => `<button data-v="${l}" aria-pressed="${l === v}" style="background:${color(l)};color:var(--t${l})" title="${byLevel[l].kr}">${l}</button>`).join('')}</span>
     </li>`;
   }
   function refreshUnitRow(code) {
@@ -1773,9 +1993,13 @@
     hits.sort((a, b) => score(a) - score(b) || (a.isWard - b.isWard) || a.code.localeCompare(b.code));
     const top = hits.slice(0, 40);
     if (!prefHits.length && !top.length) { resultsEl.innerHTML = '<li><button disabled>일치하는 곳이 없어요</button></li>'; resultsEl.hidden = false; return; }
+    // 1.37: 도도부현별로 묶기. 묶음 순서 = 그 안의 가장 좋은 결과 순(정렬된 top 에서 처음 나온 순), 묶음 안 순서는 그대로. 한 현뿐이면 머리줄 없이 예전 모양.
+    const groups = new Map(); top.forEach(u => { if (!groups.has(u.pref)) groups.set(u.pref, []); groups.get(u.pref).push(u); });
+    const grouped = groups.size > 1;
+    const unitLi = u => `<li><button data-code="${u.code}"><i class="dot" style="background:${color(lvOf(u.code))}"></i><span class="ja">${u.label}</span><span class="rd">${u.rdSearch}</span>${grouped ? '' : `<span class="pref ja">${u.prefName}</span>`}</button>${wishTgHTML(u.code)}${favTgHTML(u.code)}</li>`;
     resultsEl.innerHTML =
       prefHits.map(p => `<li><button data-prefhit="${p.code}"><i class="dot" style="background:${color(prefLevel(p))}"></i><span class="ja">${p.name}</span><span class="rd">${p.kr} · ${p.en}</span><span class="pref">도도부현</span></button>${wishTgHTML('P' + p.code, '가고 싶은 도도부현')}${favTgHTML('P' + p.code, '기억하고 싶은 도도부현')}</li>`).join('') +
-      top.map(u => `<li><button data-code="${u.code}"><i class="dot" style="background:${color(lvOf(u.code))}"></i><span class="ja">${u.label}</span><span class="rd">${u.rdShort}</span><span class="pref ja">${u.prefName}</span></button>${wishTgHTML(u.code)}${favTgHTML(u.code)}</li>`).join('');
+      [...groups.entries()].map(([pc, list]) => (grouped ? `<li class="sr-h" role="presentation"><span>${(prefMeta[pc] || {}).kr || list[0].prefName}</span><span class="ja">${list[0].prefName}</span></li>` : '') + list.map(unitLi).join('')).join('');
     resultsEl.hidden = false;
     resultsEl.querySelectorAll('[data-code]').forEach(b => b.addEventListener('click', () => { hideResults(); if (window.closeSearchOverlay) window.closeSearchOverlay(true); if (window.__sheet && window.__sheet.isMobile()) window.__sheet.collapse(); goToUnit(unitByCode.get(b.dataset.code), true); }));
     resultsEl.querySelectorAll('.wish-tg').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); toggleWish(b.dataset.wish); }));
@@ -1870,6 +2094,7 @@
     // 1.33 이하 기기가 저장한 문서에는 위시가 없으므로, 있을 때만 덮어씀
     if (data.wish) wish = normWishLv(data.wish); if (data.pwish) pwish = normWishLv(data.pwish, true); if (typeof data.wishDone === 'number') wishDone = data.wishDone;
     if (data.fav) fav = normWish(data.fav); if (data.pfav) pfav = normWish(data.pfav, true);
+    if (data.palette) window.__setPal(data.palette, { noCloud: true });
     const purged = purgeStale(); if (purged) updatedAt = Date.now();
     saveLocal(); repaintAll(); if (purged) persist();
     setStatus('다른 기기에서 저장한 기록을 불러왔어요');
@@ -1909,7 +2134,7 @@
     if (writing || !dirty || !dbDoc) return;
     writing = true; dirty = false;
     try {
-      const data = { levels, plevels, nick, trips, ach, log, visits, notes, wish, pwish, wishDone, fav, pfav, updatedAt };
+      const data = { levels, plevels, nick, trips, ach, log, visits, notes, wish, pwish, wishDone, fav, pfav, palette: window.__getPal(), updatedAt };
       const prev = nextPrev(); if (prev) data.prev = prev;
       const target = dbDoc;
       await target.set(data);
@@ -2116,7 +2341,7 @@
   }
 
   // export / import / reset
-  const exportJSON = () => JSON.stringify({ format: 'cheese', version: 10, updatedAt, levels, plevels, nick, trips, ach, log, visits, notes, wish, pwish, wishDone, fav, pfav });
+  const exportJSON = () => JSON.stringify({ format: 'cheese', version: 11, updatedAt, levels, plevels, nick, trips, ach, log, visits, notes, wish, pwish, wishDone, fav, pfav, palette: window.__getPal() });
   document.getElementById('btn-export').addEventListener('click', async () => {
     const data = exportJSON();
     unsavedChanges = 0; try { localStorage.setItem('cheese-unsaved', '0'); } catch (e) { /* ignore */ }
@@ -2136,6 +2361,7 @@
     levels = next; plevels = normP(o.plevels); if (o.nick !== undefined) nick = normNick(o.nick); if (o.trips) trips = normTrips(o.trips); if (o.ach && typeof o.ach === 'object') ach = { ...o.ach }; if (Array.isArray(o.log)) log = o.log.slice(-500); if (o.visits || o.dates) visits = normVisits(o.visits || o.dates); if (o.notes && typeof o.notes === 'object') notes = { ...o.notes };
     if (o.wish) wish = normWishLv(o.wish); if (o.pwish) pwish = normWishLv(o.pwish, true); if (typeof o.wishDone === 'number') wishDone = o.wishDone; // version 7 이하 파일에는 없음 → 지금 위시 유지
     if (o.fav) fav = normWish(o.fav); if (o.pfav) pfav = normWish(o.pfav, true); // version 8 이하 파일에는 없음 → 지금 ♥ 유지
+    window.__setPal((o.version || 0) >= 11 && o.palette ? o.palette : null, { noCloud: true }); // 1.37: v10 이하 파일 → 색 설정 기본값
     purgeStale();
     updatedAt = Date.now();
     repaintAll(); persist();
@@ -2228,7 +2454,7 @@
     log.pop();
     if (e.sys) {  // 기록 정리 줄은 지우기만 (정리된 기록은 되살리지 않음)
       updatedAt = Date.now(); persist(); undoEl.hidden = true; if (!logv.hidden) renderLog();
-      showToast([{ icon: '↩️', name: '정리 기록 한 줄을 지웠어요', desc: '지도에서 뺀 곳의 기록은 되살리지 않아요' }], '되돌리기');
+      showToast([{ icon: '↩️', name: e.sys === 'palette' ? '색 설정 초기화 기록을 지웠어요' : '정리 기록 한 줄을 지웠어요', desc: e.sys === 'palette' ? '색은 설정 ▸ 색상 팔레트에서 다시 고를 수 있어요' : '지도에서 뺀 곳의 기록은 되살리지 않아요' }], '되돌리기');
       return;
     }
     if (e.fv !== undefined) {  // ♥ 추가/해제 되돌리기
@@ -2272,12 +2498,13 @@
     const groups = new Map();
     [...log].reverse().forEach((e, i) => { const k = new Date(e.t).toDateString(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); });
     body.innerHTML = [...groups.values()].map(list => `<h3>${dayLabel(list[0].t)}</h3>` + list.map(e => {
+      if (e.sys === 'palette') return `<div class="log-row" data-t="${e.t}" data-c=""><span class="tm">${timeLabel(e.t)}</span><span class="nm nm-sys"><span class="ja">설정</span></span><span class="wtag">🎨 색 설정 초기화</span><button class="del" aria-label="이 기록 지우기">×</button></div>`;
       const u = unitByCode.get(e.c); if (!u) return '';
       return `<div class="log-row" data-t="${e.t}" data-c="${e.c}"><span class="tm">${timeLabel(e.t)}</span>
         <button class="nm" data-code="${e.c}"><span class="ja">${u.label}</span><span class="rd">${u.prefName}${lastVisit(e.c) ? ' · 📅 ' + lastVisit(e.c) : ''}</span></button>
         ${e.sys ? `<span class="wtag">분쟁 지역 기록 정리 · ${e.n || ''}곳</span>` : e.wv !== undefined ? `<span class="wtag">☆ 달성 · 방문일 ${e.vd || ''}</span>` : e.fv !== undefined ? `<span class="ftag">${e.fv ? '♥ 기억하고 싶은 곳 추가' : '♥ 기억하고 싶은 곳 해제'}</span>` : e.w !== undefined ? `<span class="wtag">${e.w ? '☆ 가고 싶은 곳 추가' : '☆ 가고 싶은 곳 해제'}</span>` : (e.wa || e.wp ? `<span class="chgw">${chgHTML(e.f, e.v)}<span class="wtag">☆ 달성</span></span>` : chgHTML(e.f, e.v))}<button class="del" title="이 기록만 지우기">×</button></div>`;
     }).join('')).join('');
-    body.querySelectorAll('.nm').forEach(b => b.addEventListener('click', () => { logv.hidden = true; goToUnit(unitByCode.get(b.dataset.code), false); }));
+    body.querySelectorAll('button.nm').forEach(b => b.addEventListener('click', () => { logv.hidden = true; goToUnit(unitByCode.get(b.dataset.code), false); }));
     body.querySelectorAll('.del').forEach(b => b.addEventListener('click', () => { const row = b.closest('.log-row'); const t = +row.dataset.t, c = row.dataset.c; const i = log.findIndex(e => e.t === t && e.c === c); if (i >= 0) log.splice(i, 1); updatedAt = Date.now(); persist(); renderLog(); }));
   }
   // ---------- 여행 ----------
