@@ -544,6 +544,11 @@
   }
   @media (prefers-reduced-motion: reduce) { .pref-row .chev { transition: none; } }
   #acct .box { max-width: 420px; }
+  #syncdlg { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal)); }
+  #syncdlg .box { background: var(--panel); color: var(--ink); border-radius: 10px; max-width: 420px; width: 100%; max-height: 92%; overflow: auto; padding: 20px 22px; box-shadow: var(--shadow); box-sizing: border-box; }
+  #syncdlg h2 { font-size: 19px; margin: 0 0 4px; } #syncdlg p { font-size: 13px; margin: 0 0 10px; color: var(--ink-2); } #syncdlg .sync-n { font-size: 11.5px; color: var(--muted); margin: 4px 0 8px; }
+  #syncdlg .btn { display: block; width: 100%; margin-top: 8px; padding: 10px; }
+  .sync-tb { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 6px; } .sync-tb th, .sync-tb td { text-align: right; padding: 4px 2px; border-bottom: 1px solid var(--line); } .sync-tb th:first-child, .sync-tb td:first-child { text-align: left; color: var(--ink-2); font-weight: 400; }
   .set-sec { padding: 12px 0; border-top: 1px solid var(--line); }
   .set-sec h3 { font-size: 11px; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; }
   .set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px; margin: 6px 0; }
@@ -754,6 +759,7 @@
           <div class="data-btns"><button class="btn" id="btn-image">이미지로 저장</button><button class="btn" id="btn-export">내보내기</button><button class="btn" id="btn-import">가져오기</button></div>
           <input id="file-import" type="file" accept="application/json,.json" hidden>
         <p id="credit">「国土数値情報（行政区域データ・湖沼データ）」（国土交通省）및 「全国地方公共団体コード」（総務省）를 가공하여 작성 · 자세한 출처는 ⓘ</p>
+          <div id="sync-bak" hidden><p class="set-note" id="sync-bak-info"></p><div class="data-btns"><button class="btn" data-bak="local">이 기기에 있던 기록으로</button><button class="btn" data-bak="cloud">클라우드에 있던 기록으로</button></div></div>
           <div class="reset-row"><button class="btn danger" id="btn-reset">전체 초기화</button><span class="set-note">칠한 기록·업적·방문일·메모를 모두 지워요. 두 번 눌러야 지워집니다.</span></div>
         </section>
       </section>
@@ -866,6 +872,19 @@
       <input type="text" id="acct-confirm" placeholder="삭제하려면 여기에  삭제  라고 입력" autocomplete="off">
       <button class="btn danger" id="btn-delete-account" disabled>계정 삭제</button>
     </div>
+  </div>
+</div>
+<div id="syncdlg" hidden role="dialog" aria-modal="true" aria-labelledby="sync-title">
+  <div class="box">
+    <h2 id="sync-title">두 기록이 달라요</h2>
+    <p id="sync-why"></p>
+    <table class="sync-tb"><thead><tr><th></th><th>이 기기</th><th>클라우드</th></tr></thead><tbody id="sync-body"></tbody></table>
+    <button class="btn primary" data-pick="merge">두 기록 합치기 (추천)</button>
+    <p class="sync-n">칠한 곳은 더 높은 단계로, 방문일·여행·☆·♥ 는 양쪽을 모두 남겨요. 한쪽에서 지운 기록은 다시 나타날 수 있어요.</p>
+    <button class="btn" data-pick="cloud">클라우드 기록 쓰기</button>
+    <button class="btn" data-pick="local">이 기기 기록 쓰기</button>
+    <button class="btn" data-pick="cancel">지금은 동기화하지 않기</button>
+    <p class="sync-n">어느 쪽을 골라도 고르기 전의 두 기록은 이 기기에 보관돼요. 설정 ▸ 데이터에서 되살릴 수 있어요.</p>
   </div>
 </div>
 <div id="guide" hidden role="dialog" aria-modal="true" aria-label="사용법 안내">
@@ -2130,9 +2149,111 @@
     if (data.fav) fav = normWish(data.fav); if (data.pfav) pfav = normWish(data.pfav, true);
     if (data.palette) window.__setPal(data.palette, { noCloud: true });
     const purged = purgeStale(); if (purged) updatedAt = Date.now();
+    if (dbDoc && !purged) setSyncBase(dbDoc.id, updatedAt);
     saveLocal(); repaintAll(); if (purged) persist();
     setStatus('다른 기기에서 저장한 기록을 불러왔어요');
   }
+  // ---------- 1.39 로그인할 때 이 기기와 클라우드의 기록 맞추기 ----------
+  // cheese-sync = { id, at }: 이 기기가 마지막으로 어느 계정과, 어느 시점(updatedAt)까지 맞췄는지.
+  // 이것과 비교해서 "누가 바뀌었나"를 알고, 둘 다 바뀌었거나 다른 계정이면 사용자에게 묻는다.
+  // 맞추기가 끝나기 전에는 dbDoc 이 null 이라 클라우드에 아무것도 쓰지 않는다.
+  const SYNC_KEY = 'cheese-sync', BAK_KEY = 'cheese-sync-backup';
+  const getJSON = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  function setSyncBase(id, at) { try { localStorage.setItem(SYNC_KEY, JSON.stringify({ id, at })); } catch (e) { /* ignore */ } }
+  const snapLocal = () => JSON.parse(JSON.stringify({ levels, plevels, nick, trips, ach, log, visits, notes, wish, pwish, wishDone, fav, pfav, palette: window.__getPal(), updatedAt }));
+  // 클라우드 문서를 비교·합치기 할 수 있는 모양으로 (없는 항목은 빈 값, 지도에 없는 코드는 뺌)
+  function cleanDoc(d) {
+    const known = o => { const out = {}; Object.keys(o && typeof o === 'object' ? o : {}).forEach(c => { if (unitByCode.has(c) && c[0] !== 'P' && o[c]) out[c] = o[c]; }); return out; };
+    return { levels: known(d.levels), plevels: normP(d.plevels), nick: normNick(d.nick), trips: normTrips(d.trips), ach: { ...(d.ach || {}) }, log: Array.isArray(d.log) ? d.log : [], visits: known(normVisits(d.visits || d.dates)), notes: known(d.notes), wish: normWishLv(d.wish), pwish: normWishLv(d.pwish, true), wishDone: +d.wishDone || 0, fav: normWish(d.fav), pfav: normWish(d.pfav, true), palette: d.palette || null, updatedAt: +d.updatedAt || 0 };
+  }
+  const PARTS = ['levels', 'plevels', 'trips', 'visits', 'notes', 'wish', 'pwish', 'fav', 'pfav'];
+  const stable = o => Array.isArray(o) ? '[' + o.map(stable).join() + ']' : o && typeof o === 'object' ? '{' + Object.keys(o).sort().map(k => k + ':' + stable(o[k])).join() + '}' : JSON.stringify(o);
+  const partKey = (d, k) => k === 'trips' ? d.trips.map(stable).sort().join() : stable(d[k]);
+  const isEmptyDoc = d => PARTS.every(k => !Object.keys(d[k]).length);
+  const sameDoc = (a, b) => PARTS.every(k => partKey(a, k) === partKey(b, k)) && a.nick === b.nick;
+  function mergeDocs(L, R) {
+    const maxOf = (a, b) => { const o = { ...a }; Object.keys(b).forEach(c => { o[c] = Math.max(+o[c] || 0, +b[c] || 0); }); return o; };
+    const newer = L.updatedAt > R.updatedAt ? L : R, older = newer === L ? R : L;
+    const m = { levels: maxOf(L.levels, R.levels), plevels: maxOf(L.plevels, R.plevels), nick: newer.nick || older.nick, palette: R.palette || L.palette, wishDone: Math.max(L.wishDone, R.wishDone), updatedAt: Math.max(L.updatedAt, R.updatedAt) };
+    m.visits = { ...L.visits }; Object.keys(R.visits).forEach(c => { m.visits[c] = [...new Set([...(m.visits[c] || []), ...R.visits[c]])].sort(); });
+    m.notes = { ...older.notes, ...newer.notes };
+    Object.keys(m.notes).forEach(c => { const a = newer.notes[c], b = older.notes[c]; if (a && b && !a.includes(b)) m.notes[c] = b.includes(a) ? b : a + ' / ' + b; });
+    const tk = t => [t.name, t.from, t.to].join('|'), trips = new Map(); [...older.trips, ...newer.trips].forEach(t => { const k = tk(t), o = trips.get(k); trips.set(k, o && o.memo && t.memo && !t.memo.includes(o.memo) ? { ...t, memo: (o.memo.includes(t.memo) ? o.memo : t.memo + ' / ' + o.memo) } : { ...t, memo: t.memo || (o && o.memo) || '' }); });
+    m.trips = [...trips.values()]; const ids = new Set(); m.trips.forEach((t, i) => { if (ids.has(t.id)) t.id = t.id + '-' + i; ids.add(t.id); });
+    m.ach = { ...L.ach }; Object.entries(R.ach).forEach(([k, t]) => { if (!m.ach[k] || t < m.ach[k]) m.ach[k] = t; });
+    const seen = new Set(); m.log = [...L.log, ...R.log].filter(e => { const k = stable(e); if (!e || seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => a.t - b.t).slice(-500);
+    m.wish = { ...older.wish, ...newer.wish }; Object.keys(m.wish).forEach(c => { if ((m.levels[c] || 0) > m.wish[c].lv) delete m.wish[c]; });
+    m.pwish = { ...older.pwish, ...newer.pwish };
+    m.fav = { ...L.fav, ...R.fav }; m.pfav = { ...L.pfav, ...R.pfav };
+    return m;
+  }
+  // 이 기기의 기록을 d 로 통째로 바꾼다 (빈 항목도 그대로 — 다른 계정의 기록이 섞이지 않게)
+  function adopt(d) {
+    ({ levels, plevels, nick, trips, ach, log, visits, notes, wish, pwish, wishDone, fav, pfav, updatedAt } = JSON.parse(JSON.stringify(d)));
+    if (d.palette) window.__setPal(d.palette, { noCloud: true });
+    purgeStale(); saveLocal(); repaintAll();
+  }
+  let connectSeq = 0;
+  function disconnectCloud() { connectSeq++; dbDoc = null; dirty = false; clearTimeout(saveTimer); const el = document.getElementById('syncdlg'); if (!el.hidden) el.hidden = true; showSyncBak(); }
+  function askSync(L, R, why) {
+    const el = document.getElementById('syncdlg'), cnt = d => [Object.keys(d.levels).length + '곳', Object.keys(d.plevels).length + '곳', Object.values(d.visits).reduce((a, v) => a + v.length, 0) + '개', d.trips.length + '개', (Object.keys(d.wish).length + Object.keys(d.pwish).length) + ' / ' + (Object.keys(d.fav).length + Object.keys(d.pfav).length), Object.keys(d.notes).length + '개', d.updatedAt ? new Date(d.updatedAt).toLocaleDateString('ko-KR', { year: '2-digit', month: 'numeric', day: 'numeric' }) : '-'];
+    const a = cnt(L), b = cnt(R);
+    document.getElementById('sync-why').textContent = why;
+    document.getElementById('sync-body').innerHTML = ['칠한 시구정촌', '칠한 도도부현', '방문일', '여행', '☆ / ♥', '메모', '마지막 변경'].map((n, i) => `<tr><td>${n}</td><td>${a[i]}</td><td>${b[i]}</td></tr>`).join('');
+    document.activeElement && document.activeElement.blur && document.activeElement.blur(); el.hidden = false;
+    return new Promise(res => { el.onclick = e => { const x = e.target.closest('[data-pick]'); if (x) { el.hidden = true; el.onclick = null; res(x.dataset.pick); } }; window.__syncCancel = () => { if (el.hidden) return false; el.querySelector('[data-pick=cancel]').click(); return true; }; });
+  }
+  // 클라우드에 연결. 반환: 'ok' | 'cancel' | 'stale'(그사이 로그아웃·다른 계정). 네트워크 오류는 그대로 던진다
+  async function connectCloud(doc) {
+    const seq = ++connectSeq; dbDoc = null; dirty = false; clearTimeout(saveTimer);
+    const snap = await doc.get();
+    if (seq !== connectSeq) return 'stale';
+    const raw = snap.exists ? snap.data() : null, has = !!(raw && raw.levels);
+    const L = snapLocal(), R = cleanDoc(has ? raw : { levels: {} });
+    const base = getJSON(SYNC_KEY), same = !!base && base.id === doc.id, other = !!base && base.id !== doc.id;
+    const localDirty = !same || L.updatedAt !== base.at, remoteChanged = !same || R.updatedAt !== base.at;
+    let pick;
+    if (!has) pick = other && !isEmptyDoc(L) ? 'ask' : isEmptyDoc(L) && !L.nick ? 'none' : 'local';
+    else if (sameDoc(L, R)) pick = 'cloud';
+    else if (isEmptyDoc(L)) pick = 'cloud';
+    else if (same && !localDirty) pick = 'cloud';
+    else if (same && !remoteChanged) pick = 'local';
+    else { const m = mergeDocs(L, R); pick = !same && sameDoc(m, R) ? 'cloud' : !base && sameDoc(m, L) ? 'local' : 'ask'; }
+    let asked = false;
+    if (pick === 'ask') {
+      asked = true;
+      pick = await askSync(L, R, other ? '이 기기에는 다른 계정으로 쓰던 기록이 있어요. 지금 로그인한 계정의 기록과 어떻게 할까요?' : '이 기기의 기록과 클라우드에 저장된 기록이 서로 달라요. 어떻게 할까요?');
+      if (seq !== connectSeq) return 'stale';
+      if (pick === 'cancel') return 'cancel';
+      let saved = true; try { localStorage.setItem(BAK_KEY, JSON.stringify({ id: doc.id, at: Date.now(), local: L, cloud: R })); } catch (e) { saved = false; }
+      if (!saved && !confirm('저장 공간이 부족해서 고르기 전의 기록을 보관하지 못했어요. 그래도 계속할까요?\n(취소한 뒤 「내보내기」로 파일을 남기는 게 안전해요)')) return 'cancel';
+    }
+    cloudCopy = has ? { doc, data: raw } : null;
+    let write = false;
+    if (pick === 'cloud') { if (!R.nick && !other) R.nick = L.nick; if (!has) R.updatedAt = 0; adopt(R); }
+    else if (pick === 'merge') { adopt(mergeDocs(L, R)); updatedAt = Date.now(); write = true; }
+    else if (pick === 'local') { if (asked || !same) updatedAt = Date.now(); write = true; }
+    saveLocal();
+    if (asked && write) forcePrevRotate = true;
+    dbDoc = doc; setSyncBase(doc.id, pick === 'cloud' ? R.updatedAt : has ? R.updatedAt : 0);
+    if (write) { dirty = true; flush(); }
+    showSyncBak();
+    setStatus(write ? '저장 중…' : '클라우드와 동기화됨');
+    return 'ok';
+  }
+  // 고르기 전에 보관해 둔 두 기록 — 같은 계정으로 로그인해 있을 때만 보여 준다
+  function showSyncBak() {
+    const b = getJSON(BAK_KEY), on = !!(b && dbDoc && b.id === dbDoc.id);
+    document.getElementById('sync-bak').hidden = !on;
+    if (on) document.getElementById('sync-bak-info').textContent = `${new Date(b.at).toLocaleString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 로그인할 때 보관한 기록 — 이 기기 ${Object.keys(b.local.levels).length}곳 · 클라우드 ${Object.keys(b.cloud.levels).length}곳`;
+  }
+  document.getElementById('sync-bak').addEventListener('click', e => {
+    const x = e.target.closest('[data-bak]'), b = getJSON(BAK_KEY); if (!x || !b || !dbDoc || b.id !== dbDoc.id) return;
+    const d = b[x.dataset.bak];
+    if (!confirm(`보관해 둔 기록(${Object.keys(d.levels).length}곳)으로 되돌릴까요?\n지금 기록은 계정 관리의 「이전 저장본」으로 남아요.`)) return;
+    adopt(d); updatedAt = Date.now(); forcePrevRotate = true; persist();
+    showToast([{ icon: '⏪', name: '보관해 둔 기록으로 되돌렸어요', desc: Object.keys(d.levels).length + '곳' }], '클라우드');
+  });
   function repaintAll() {
     paintMap(); paintWish();
     if (window.__applyTitle) window.__applyTitle();
@@ -2172,8 +2293,8 @@
       const prev = nextPrev(); if (prev) data.prev = prev;
       const target = dbDoc;
       await target.set(data);
-      cloudCopy = { doc: target, data };
-      setStatus('저장됨 · ' + new Date(updatedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }));
+      cloudCopy = { doc: target, data }; setSyncBase(target.id, data.updatedAt);
+      if (dbDoc === target) setStatus('저장됨 · ' + new Date(updatedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }));
     } catch (e) { setStatus('클라우드 저장 실패 — 이 브라우저에는 저장됨'); dirty = true; }
     finally { writing = false; if (dirty) saveTimer = setTimeout(flush, 1500); }
   }
@@ -2309,8 +2430,9 @@
         const user = a.currentUser; if (!user) return;
         try {
           if (unsub) { unsub(); unsub = null; }
-          dbDoc = null;
+          disconnectCloud();
           await fs.deleteDoc(fs.doc(d, 'users', user.uid, 'data', 'main'));
+          try { localStorage.removeItem(SYNC_KEY); localStorage.removeItem(BAK_KEY); } catch (e) { /* ignore */ }
           await auth.deleteUser(user);
           setStatus('클라우드 기록과 계정 연결을 삭제했어요 (이 브라우저의 기록은 남아 있음)');
         } catch (e) {
@@ -2323,12 +2445,26 @@
       const closeWelcome = () => { welcome.hidden = true; try { localStorage.setItem(WELCOME_KEY, '1'); } catch (e) { /* ignore */ } };
       document.getElementById('welcome-skip').addEventListener('click', closeWelcome);
       document.getElementById('welcome-login').addEventListener('click', () => { closeWelcome(); btnIn.click(); });
-      let firstAuth = true;
+      let firstAuth = true, curDoc = null, connecting = false;
+      // 오프라인이면 동기화하지 않고(클라우드를 못 본 채 덮어쓰지 않게) 연결이 돌아오면 다시 시도
+      const tryConnect = async () => {
+        const doc = curDoc; if (!doc || dbDoc === doc || connecting) return;
+        connecting = true;
+        try {
+          const r = await connectCloud(doc);
+          if (r === 'ok') { who.textContent = doc.who + ' · 동기화 중'; if (unsub) unsub(); unsub = doc.onSnapshot(s => { if (dbDoc === doc && s.exists && !s.metadata.hasPendingWrites) applyRemote(s.data()); }, () => {}); }
+          else if (r === 'cancel') { curDoc = null; setStatus('동기화하지 않았어요 — 이 기기의 기록은 그대로예요'); btnOut.click(); }
+        } catch (e) { if (curDoc === doc) { who.textContent = doc.who + ' · 연결 대기 중'; setStatus('클라우드에 연결하지 못했어요 — 이 기기에만 저장하고, 연결되면 다시 맞춰요'); } }
+        finally { connecting = false; if (curDoc && curDoc !== doc) tryConnect(); }
+      };
+      window.addEventListener('online', tryConnect);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) tryConnect(); });
+      setInterval(tryConnect, 60000);
       auth.onAuthStateChanged(a, async user => {
         if (unsub) { unsub(); unsub = null; }
         if (firstAuth) { firstAuth = false; let seen = false; try { seen = !!localStorage.getItem(WELCOME_KEY); } catch (e) { /* ignore */ } if (!user && !seen) (window.__afterSplash || (f => f()))(() => { welcome.hidden = false; }); }
         if (!user) {
-          dbDoc = null; btnIn.hidden = false; btnAcct.hidden = true; acct.hidden = true; document.getElementById('set-login').hidden = false; document.getElementById('set-acct').hidden = true; document.getElementById('set-who').textContent = '로그인하지 않음 — 기록은 이 기기에만 저장돼요';
+          disconnectCloud(); curDoc = null; btnIn.hidden = false; btnAcct.hidden = true; acct.hidden = true; document.getElementById('set-login').hidden = false; document.getElementById('set-acct').hidden = true; document.getElementById('set-who').textContent = '로그인하지 않음 — 기록은 이 기기에만 저장돼요';
           who.textContent = '로그인하면 다른 기기와 기록이 동기화돼요';
           setStatus(Object.keys(levels).length ? '이 브라우저에 저장됨' : '지도를 클릭해 칠해 보세요');
           return;
@@ -2337,18 +2473,14 @@
         who.textContent = (user.displayName || user.email || '로그인됨') + ' · 동기화 중';
         const ref = fs.doc(d, 'users', user.uid, 'data', 'main');
         const wrapSnap = snap => ({ exists: snap.exists(), data: () => snap.data(), metadata: { hasPendingWrites: snap.metadata.hasPendingWrites } });
-        dbDoc = {
+        disconnectCloud();
+        curDoc = {
+          id: user.uid, who: user.displayName || user.email || '로그인됨',
           set: data => fs.setDoc(ref, data),
           get: async () => wrapSnap(await fs.getDoc(ref)),
           onSnapshot: (next, err) => fs.onSnapshot(ref, s => next(wrapSnap(s)), err),
         };
-        try {
-          const snap = await dbDoc.get();
-          if (snap.exists) applyRemote(snap.data());
-          else if (Object.keys(levels).length) { dirty = true; flush(); }
-          setStatus(dirty ? '저장 중…' : '클라우드와 동기화됨');
-          unsub = dbDoc.onSnapshot(s => { if (s.exists && !s.metadata.hasPendingWrites) applyRemote(s.data()); }, () => {});
-        } catch (e) { setStatus('클라우드 연결 실패 — 이 브라우저에는 저장됨'); }
+        tryConnect();
       });
       return true;
     } catch (e) {
@@ -2363,12 +2495,8 @@
     try {
       db = await window.claude.use('db');
       if (db) {
-        dbDoc = db.doc('keiken/main');
-        const snap = await dbDoc.get();
-        if (snap.exists) applyRemote(snap.data());
-        else if (Object.keys(levels).length) { dirty = true; flush(); }
-        setStatus(dirty ? '저장 중…' : '클라우드와 동기화됨');
-        dbDoc.onSnapshot(s => { if (s.exists && !s.metadata.hasPendingWrites) applyRemote(s.data()); }, () => {});
+        const dd = db.doc('keiken/main'), doc = { id: 'claude', set: x => dd.set(x), get: () => dd.get() };
+        if (await connectCloud(doc) === 'ok') dd.onSnapshot(s => { if (dbDoc === doc && s.exists && !s.metadata.hasPendingWrites) applyRemote(s.data()); }, () => {});
       }
       downloads = await window.claude.use('downloads');
     } catch (e) { dbDoc = null; }
@@ -2395,7 +2523,7 @@
     levels = next; plevels = normP(o.plevels); if (o.nick !== undefined) nick = normNick(o.nick); if (o.trips) trips = normTrips(o.trips); if (o.ach && typeof o.ach === 'object') ach = { ...o.ach }; if (Array.isArray(o.log)) log = o.log.slice(-500); if (o.visits || o.dates) visits = normVisits(o.visits || o.dates); if (o.notes && typeof o.notes === 'object') notes = { ...o.notes };
     if (o.wish) wish = normWishLv(o.wish); if (o.pwish) pwish = normWishLv(o.pwish, true); if (typeof o.wishDone === 'number') wishDone = o.wishDone; // version 7 이하 파일에는 없음 → 지금 위시 유지
     if (o.fav) fav = normWish(o.fav); if (o.pfav) pfav = normWish(o.pfav, true); // version 8 이하 파일에는 없음 → 지금 ♥ 유지
-    window.__setPal((o.version || 0) >= 11 && o.palette ? o.palette : null, { noCloud: true }); // 1.37: v10 이하 파일 → 색 설정 기본값
+    window.__setPal(o.palette && (o.version === undefined || o.version >= 11) ? o.palette : null, { noCloud: true }); // 1.37: v10 이하 파일 → 색 설정 기본값
     purgeStale();
     updatedAt = Date.now();
     repaintAll(); persist();
@@ -2851,6 +2979,7 @@
       setTimeout(() => { if (Date.now() - exitArmed >= 1900) exitEl.hidden = true; }, 2000);
     };
     C.nativeCallback('App', 'addListener', { eventName: 'backButton' }, () => {
+      if (window.__syncCancel && window.__syncCancel()) return;
       // 1) 열린 창이 있으면 닫기
       if (window.closeSearchOverlay && !document.getElementById('sov').hidden) { window.closeSearchOverlay(false); return; }
       for (const id of ['errbox', 'guide', 'acct', 'logv', 'info', 'welcome', 'pop', 'tip']) {
