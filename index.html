@@ -560,6 +560,7 @@
   .set-note { font-size: 11px; color: var(--muted); margin: 8px 0 0; }
   /* 1.37 검색 결과 현 머리줄 */
   li.sr-h { display: flex; align-items: baseline; gap: 6px; padding: 8px 12px 3px; font-size: 12px; font-weight: 700; color: var(--accent); border-top: 1px solid var(--line); list-style: none; }
+  li.sr-near { padding: 12px 12px 4px; font-size: 11px; color: var(--muted); border-top: 1px dashed var(--line-strong); list-style: none; }
   li.sr-h:first-child { border-top: 0; }
   li.sr-h .ja { font-weight: 400; color: var(--muted); font-size: 11px; }
   /* 1.37 색상 팔레트·물 표시 */
@@ -921,6 +922,26 @@
     return [...out];
   };
 
+  // 1.38 느슨한 한국어 검색 열쇠: 지명과 검색어에 똑같이 적용해 비교한다 (화면 표기는 그대로).
+  // ① 쓰·츠·쯔 → 즈 ② 거센·된소리 → 예사소리 (ㅋㄲ→ㄱ, ㅌㄸ→ㄷ, ㅍㅃ→ㅂ, ㅊㅉ→ㅈ, ㅆ→ㅅ) ③ ㅈ 뒤 ㅑㅕㅛㅠ → ㅏㅓㅗㅜ ④ 장음(같은 모음 반복, ㅗ·ㅜ 뒤 「우」) 제거
+  const CHO_BASE = { 1: 0, 15: 0, 4: 3, 16: 3, 8: 7, 17: 7, 13: 12, 14: 12, 10: 9 };   // 초성 번호 → 예사소리 번호
+  const JU_SHORT = { 2: 0, 6: 4, 12: 8, 17: 13 };   // ㅑㅕㅛㅠ → ㅏㅓㅗㅜ
+  const loose2 = str => {
+    let out = '', prev = null;   // prev = 바로 앞 글자의 모음 (받침이 있거나 한글이 아니면 null)
+    for (const ch of loose(norm(str))) {
+      const i = ch.charCodeAt(0) - 0xAC00;
+      if (i < 0 || i > 11171) { out += ch; prev = null; continue; }
+      let cho = Math.floor(i / 588), ju = Math.floor(i % 588 / 28); const jong = i % 28;
+      if (cho === 10 && ju === 18) cho = 12;
+      if (cho in CHO_BASE) cho = CHO_BASE[cho];
+      if (cho === 12 && ju in JU_SHORT) ju = JU_SHORT[ju];
+      const pBase = prev in JU_SHORT ? JU_SHORT[prev] : prev;
+      if (cho === 11 && !jong && prev !== null && (ju === pBase || ju === 13 && pBase === 8)) continue;
+      out += String.fromCharCode(0xAC00 + cho * 588 + ju * 28 + jong); prev = jong ? null : ju;
+    }
+    return out;
+  };
+
   // ---------- data ----------
   const topo = JSON.parse(document.getElementById('topo').textContent);
   const prefMeta = topo.pref;
@@ -943,7 +964,8 @@
       isWard, f,
     };
     const pm = prefMeta[pref] || {};
-    u.hay = loose(norm([u.label, u.kana, u.roma, u.han, u.groupRoma, u.groupHan, u.hj, u.ghj, p.p, pm.kr, pm.en, pm.k, pm.r, pm.hj].join('|')));
+    u.hayRaw = norm([u.label, u.kana, u.roma, u.han, u.groupRoma, u.groupHan, u.hj, u.ghj, p.p, pm.kr, pm.en, pm.k, pm.r, pm.hj].join('|')); u.hay = loose(u.hayRaw);
+    u.keys = [...new Set([u.han, u.han.replace(/쿠$/, '구'), u.groupHan, u.groupHan + u.han, u.hj, u.ghj, pm.kr, pm.hj].filter(Boolean).map(loose2))]; u.hayKey = u.keys.join('|');
     u.rdShort = u.han + (u.roma ? ' · ' + u.roma : '');
     // 1.37 검색 결과용 읽기: 구는 「~구」(쿠 ×), 정령지정도시의 구는 시 이름까지 — 「요코하마시 가나자와구 · yokohamashi kanazawaku」
     const hanKu = p.n.endsWith('区') ? u.han.replace(/쿠$/, '구') : u.han;
@@ -958,7 +980,7 @@
     units.forEach(u => {
       if (!seen.has(u.pref)) {
         const m = prefMeta[u.pref] || {};
-        seen.set(u.pref, { code: u.pref, name: u.prefName, kr: m.kr || '', en: m.en || '', units: [], hay: loose(norm([u.prefName, m.kr, m.en, m.k, m.r, m.hj].join('|'))) });
+        seen.set(u.pref, { code: u.pref, name: u.prefName, kr: m.kr || '', en: m.en || '', units: [], hayRaw: norm([u.prefName, m.kr, m.en, m.k, m.r, m.hj].join('|')), hay: loose(norm([u.prefName, m.kr, m.en, m.k, m.r, m.hj].join('|'))), keys: [m.kr, m.hj].filter(Boolean).map(loose2), hayKey: [m.kr, m.hj].filter(Boolean).map(loose2).join('|') });
         prefs.push(seen.get(u.pref));
       }
       seen.get(u.pref).units.push(u);
@@ -1395,7 +1417,8 @@
     try { localStorage.setItem('cheese-palette', JSON.stringify(pal)); } catch (e) { /* ignore */ }
     if (!cloud) return;
     clearTimeout(palSaveTimer);
-    palSaveTimer = setTimeout(() => { updatedAt = Date.now(); saveLocal(); if (dbDoc) { dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 900); } }, 600);
+    // 클라우드 문서를 받아 온 뒤에만 updatedAt 을 올린다 — 로그인 전에 색만 바꿔도 「이 기기가 최신」이 되어 클라우드 기록을 덮어쓰지 않게
+    palSaveTimer = setTimeout(() => { if (dbDoc && cloudCopy && cloudCopy.doc === dbDoc) { updatedAt = Date.now(); saveLocal(); dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 900); } }, 600);
   }
   window.__setPal = (o, opts) => { pal = normPal(o); applyPal(); savePal(!(opts && opts.noCloud)); };
   window.__getPal = () => JSON.parse(JSON.stringify(pal));
@@ -1974,32 +1997,43 @@
   function hideResults() { resultsEl.hidden = true; }
   searchEl.addEventListener('input', () => {
     // 띄어쓰기로 나눈 단어가 모두 포함되면 일치 (예: "오사카시 주오쿠", "chiba chuo", "大阪 中央")
-    const words = searchEl.value.split(/[\s,、，]+/).map(w => loose(norm(w))).filter(Boolean);
-    if (!words.length) { hideResults(); return; }
-    const q = words[words.length - 1]; // 순위 계산은 마지막 단어(가장 구체적인 이름) 기준
-    const variants = words.map(wordVariants);
-    const matchAll = hay => variants.every(vs => vs.some(v => hay.includes(v)));
-    const prefHits = prefs.filter(p => matchAll(p.hay)).slice(0, 5);
-    const hits = units.filter(u => matchAll(u.hay));
-    // rank: name/reading matches before prefecture-only matches
-    const score = u => {
-      const names = [u.name, u.han, u.roma, u.kana, u.hj].map(x => loose(norm(x)));
-      const stripped = names.map(n => n.replace(/(시|초|마치|무라|손|쿠|shi|cho|machi|mura|son|ku|市|町|村|区)$/, ''));
-      if (stripped.includes(q) || names.includes(q)) return 0;
-      if (names.some(n => n.startsWith(q))) return 1;
-      if (names.some(n => n.includes(q))) return 2;
+    const raw = searchEl.value.split(/[\s,、，]+/).map(norm).filter(Boolean);
+    if (!raw.length) { hideResults(); return; }
+    // 1.38 단계: 0 정확(표기 그대로) → 1 예전 느슨한 규칙 → 2·3 loose2(거센소리·장음까지). 정확한 결과를 위에, 나머지는 「비슷한 이름」 아래에
+    const rawV = raw.map(wordVariants), oldV = raw.map(w => wordVariants(loose(w))), keyV = raw.map(w => [...new Set(wordVariants(w).map(loose2))]);
+    const every = (vs, test) => vs.every(v => v.some(test));
+    const inRaw = (o, i) => rawV[i].some(v => o.hayRaw.includes(v));
+    // loose2 는 이름 앞부분부터 맞는 것 우선. 중간에 걸리는 것(교토 ↔ 도쿄도)은 다른 결과가 하나도 없을 때만
+    const tier = o => every(rawV, v => o.hayRaw.includes(v)) ? 0 : every(oldV, v => o.hay.includes(v)) ? 1
+      : keyV.every((vs, i) => vs.some(v => o.keys.some(k => k.startsWith(v))) || inRaw(o, i)) ? 2
+      : keyV.every((vs, i) => vs.some(v => o.hayKey.includes(v)) || inRaw(o, i)) ? 3 : 9;
+    const uT = new Map(units.map(u => [u, tier(u)])), pT = new Map(prefs.map(p => [p, tier(p)]));
+    const lim = [...uT.values(), ...pT.values()].some(t => t < 3) ? 2 : 3;
+    const prefHits = prefs.filter(p => pT.get(p) <= lim).sort((a, b) => pT.get(a) - pT.get(b)).slice(0, 5);
+    const hits = units.filter(u => uT.get(u) <= lim);
+    // rank: name/reading matches before prefecture-only matches. 순위 계산은 마지막 단어(가장 구체적인 이름) 기준
+    const SUF = /(시|초|마치|무라|손|쿠|shi|cho|machi|mura|son|ku|市|町|村|区)$/;
+    const scoreBy = (u, f, qs) => {
+      const src = [u.name, u.han, u.roma, u.kana, u.hj].map(norm), names = src.map(f), stripped = src.map(n => f(n.replace(SUF, '')));
+      if (qs.some(q => stripped.includes(q) || names.includes(q))) return 0;
+      if (names.some(n => qs.some(q => n.startsWith(q)))) return 1;
+      if (names.some(n => qs.some(q => n.includes(q)))) return 2;
       return 3;
     };
-    hits.sort((a, b) => score(a) - score(b) || (a.isWard - b.isWard) || a.code.localeCompare(b.code));
+    const last = raw[raw.length - 1];
+    const rank = new Map(hits.map(u => [u, uT.get(u) < 2 ? scoreBy(u, loose, [loose(last)]) : scoreBy(u, loose2, keyV[keyV.length - 1])]));
+    const sec = u => uT.get(u) ? 1 : 0;
+    hits.sort((a, b) => sec(a) - sec(b) || rank.get(a) - rank.get(b) || uT.get(a) - uT.get(b) || (a.isWard - b.isWard) || a.code.localeCompare(b.code));
     const top = hits.slice(0, 40);
     if (!prefHits.length && !top.length) { resultsEl.innerHTML = '<li><button disabled>일치하는 곳이 없어요</button></li>'; resultsEl.hidden = false; return; }
     // 1.37: 도도부현별로 묶기. 묶음 순서 = 그 안의 가장 좋은 결과 순(정렬된 top 에서 처음 나온 순), 묶음 안 순서는 그대로. 한 현뿐이면 머리줄 없이 예전 모양.
-    const groups = new Map(); top.forEach(u => { if (!groups.has(u.pref)) groups.set(u.pref, []); groups.get(u.pref).push(u); });
-    const grouped = groups.size > 1;
+    const groupOf = list => { const m = new Map(); list.forEach(u => { if (!m.has(u.pref)) m.set(u.pref, []); m.get(u.pref).push(u); }); return m; };
+    const exact = top.filter(u => !sec(u)), near = top.filter(sec);
+    const grouped = new Set(top.map(u => u.pref)).size > 1;
     const unitLi = u => `<li><button data-code="${u.code}"><i class="dot" style="background:${color(lvOf(u.code))}"></i><span class="ja">${u.label}</span><span class="rd">${u.rdSearch}</span>${grouped ? '' : `<span class="pref ja">${u.prefName}</span>`}</button>${wishTgHTML(u.code)}${favTgHTML(u.code)}</li>`;
     resultsEl.innerHTML =
       prefHits.map(p => `<li><button data-prefhit="${p.code}"><i class="dot" style="background:${color(prefLevel(p))}"></i><span class="ja">${p.name}</span><span class="rd">${p.kr} · ${p.en}</span><span class="pref">도도부현</span></button>${wishTgHTML('P' + p.code, '가고 싶은 도도부현')}${favTgHTML('P' + p.code, '기억하고 싶은 도도부현')}</li>`).join('') +
-      [...groups.entries()].map(([pc, list]) => (grouped ? `<li class="sr-h" role="presentation"><span>${(prefMeta[pc] || {}).kr || list[0].prefName}</span><span class="ja">${list[0].prefName}</span></li>` : '') + list.map(unitLi).join('')).join('');
+      [exact, near].map((part, i) => (i && part.length && exact.length ? '<li class="sr-near" role="presentation">비슷한 이름</li>' : '') + [...groupOf(part).entries()].map(([pc, list]) => (grouped ? `<li class="sr-h" role="presentation"><span>${(prefMeta[pc] || {}).kr || list[0].prefName}</span><span class="ja">${list[0].prefName}</span></li>` : '') + list.map(unitLi).join('')).join('')).join('');
     resultsEl.hidden = false;
     resultsEl.querySelectorAll('[data-code]').forEach(b => b.addEventListener('click', () => { hideResults(); if (window.closeSearchOverlay) window.closeSearchOverlay(true); if (window.__sheet && window.__sheet.isMobile()) window.__sheet.collapse(); goToUnit(unitByCode.get(b.dataset.code), true); }));
     resultsEl.querySelectorAll('.wish-tg').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); toggleWish(b.dataset.wish); }));
